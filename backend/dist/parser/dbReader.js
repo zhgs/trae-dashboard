@@ -1,0 +1,146 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.DbReader = void 0;
+const better_sqlite3_1 = __importDefault(require("better-sqlite3"));
+class DbReader {
+    db = null;
+    dbPath;
+    logger = null;
+    constructor(dbPath) {
+        this.dbPath = dbPath;
+    }
+    setLogger(logger) {
+        this.logger = logger;
+    }
+    async openReadonly() {
+        if (this.db) {
+            return;
+        }
+        this.logger?.info('parser', 'Opening database in readonly mode', {
+            path: this.dbPath,
+        });
+        try {
+            this.db = new better_sqlite3_1.default(this.dbPath, {
+                readonly: true,
+                fileMustExist: true
+            });
+        }
+        catch (e) {
+            this.logger?.error('parser', 'Failed to open database', {
+                path: this.dbPath,
+                error: e.message,
+            });
+            throw new Error(`Failed to open database: ${e.message}`);
+        }
+    }
+    close() {
+        if (this.db) {
+            this.db.close();
+            this.db = null;
+            this.logger?.debug('parser', 'Database closed', { path: this.dbPath });
+        }
+    }
+    async getAllKeys() {
+        if (!this.db) {
+            throw new Error('Database not opened');
+        }
+        try {
+            const stmt = this.db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='ItemTable'");
+            const tableExists = stmt.get();
+            if (!tableExists) {
+                this.logger?.warn('parser', 'ItemTable not found in database', {
+                    path: this.dbPath,
+                });
+                return [];
+            }
+            const keysStmt = this.db.prepare('SELECT key FROM ItemTable');
+            const rows = keysStmt.all();
+            return rows.map(r => r.key);
+        }
+        catch (e) {
+            this.logger?.error('parser', 'Failed to get all keys', { error: e.message });
+            return [];
+        }
+    }
+    async getChatKeys() {
+        const allKeys = await this.getAllKeys();
+        return allKeys.filter(key => this.isValidChatKey(key));
+    }
+    isValidChatKey(key) {
+        const CHAT_KEY_PATTERNS = [
+            /^chat:/,
+            /^ai\.conversation:/,
+            /^ai\.chat:/,
+            /^conversation:/,
+            /^trae\.chat:/,
+            /^trae\.conversation:/,
+            /^trae_cn\.chat:/,
+            /^memento\/icube-ai-agent-storage$/,
+            /^icube_session_agent_map$/,
+            /^.*_ai-chat:sessionRelation:.*$/,
+            /^chat\.ChatSessionStore\.index$/,
+            /^icube-ai-agent-storage-input-history$/,
+            /^solo\.tasks$/,
+            /^ai\.solo\.task:/,
+        ];
+        return CHAT_KEY_PATTERNS.some(pattern => pattern.test(key));
+    }
+    isSessionStorageKey(key) {
+        return key === 'memento/icube-ai-agent-storage';
+    }
+    isSessionAgentMapKey(key) {
+        return key === 'icube_session_agent_map';
+    }
+    isSessionRelationKey(key) {
+        return /^.*_ai-chat:sessionRelation:.*$/.test(key);
+    }
+    isInputHistoryKey(key) {
+        return key === 'icube-ai-agent-storage-input-history';
+    }
+    async getItem(key) {
+        if (!this.db) {
+            throw new Error('Database not opened');
+        }
+        try {
+            const stmt = this.db.prepare('SELECT key, value FROM ItemTable WHERE key = ?');
+            const row = stmt.get(key);
+            return row || null;
+        }
+        catch (e) {
+            this.logger?.error('parser', 'Failed to get item', {
+                key,
+                error: e.message
+            });
+            return null;
+        }
+    }
+    async getAllItems() {
+        if (!this.db) {
+            throw new Error('Database not opened');
+        }
+        try {
+            const stmt = this.db.prepare('SELECT key, value FROM ItemTable');
+            return stmt.all();
+        }
+        catch (e) {
+            this.logger?.error('parser', 'Failed to get all items', {
+                error: e.message
+            });
+            return [];
+        }
+    }
+    validateJSON(jsonStr) {
+        try {
+            JSON.parse(jsonStr);
+            return true;
+        }
+        catch {
+            return false;
+        }
+    }
+}
+exports.DbReader = DbReader;
+//# sourceMappingURL=dbReader.js.map

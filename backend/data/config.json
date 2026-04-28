@@ -1,0 +1,22 @@
+{
+  "paths": [
+    {
+      "id": "456f31c9-06e6-4560-a13d-18259678b848",
+      "path": "/Users/zhouguangsheng/Library/Application Support/Trae CN/User/workspaceStorage",
+      "type": "default",
+      "enabled": true,
+      "createdAt": 1777213044655
+    }
+  ],
+  "watcher": {
+    "enabled": false,
+    "usePolling": false,
+    "pollingInterval": 5000
+  },
+  "database": {
+    "backupOnStart": false,
+    "autoBackupInterval": 86400000
+  },
+  "version": "1.0.0",
+  "updatedAt": 1777213044655
+}
